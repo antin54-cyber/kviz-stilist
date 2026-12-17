@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Стилист — запись</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 12px 10px; background: #e9f1f8; color: #10253a; font: 17px/1.4 -apple-system, sans-serif; }
+  .box { max-width: 400px; margin: 0 auto 12px; background: #fff; border-radius: 20px; padding: 18px 16px; box-shadow: 0 10px 30px #10253a1f; }
+  .setup { background: #fff8e6; }
+  h1 { margin: 0 0 14px; font-size: 24px; line-height: 1.2; }
+  h2 { margin: 0 0 10px; font-size: 18px; }
+  small { display: block; margin-top: 8px; color: #5a6f84; }
+  input, button { width: 100%; padding: 13px; border-radius: 12px; font: inherit; }
+  input { border: 2px solid #cfdce9; margin-bottom: 10px; }
+  button { border: 0; background: #0a6cff; color: #fff; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; }
+  .opt { background: #eef4fb; color: #10253a; border: 2px solid #cfdce9; margin-bottom: 8px; text-align: left; }
+  .opt:hover { border-color: #0a6cff; }
+  .bar { height: 6px; background: #e3ebf3; border-radius: 3px; margin-bottom: 14px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #0a6cff; transition: width .3s; }
+  .step:empty { display: none; }
+  .step { font-size: 12px; font-weight: 600; letter-spacing: .06em; color: #e0571b; margin-bottom: 6px; }
+  .msg { margin-top: 12px; font-weight: 600; } .msg:empty { display: none; }
+  .ok { color: #138a3d; } .bad { color: #c0392b; }
+  .page { display: block; }
+  .call { position: fixed; top: 22px; right: max(12px, calc(50% - 192px)); z-index: 5; width: 52px; height: 52px; border-radius: 50%; background: #138a3d; color: #fff; display: none; align-items: center; justify-content: center; font-size: 24px; text-decoration: none; box-shadow: 0 6px 16px #0003; }
+  .call.on { display: flex; }
+  .menu { display: none; position: fixed; top: 82px; right: max(12px, calc(50% - 192px)); z-index: 6; background: #fff; border-radius: 16px; padding: 8px; box-shadow: 0 10px 30px #10253a40; width: 250px; }
+  .menu.on { display: block; }
+  .menu a { display: block; padding: 12px; border-radius: 10px; color: #10253a; text-decoration: none; font-weight: 600; }
+  .menu a:hover { background: #eef4fb; }
+  .menu small { padding: 0 12px 6px; }
+  .again { background: #138a3d; margin-top: 12px; display: none; }
+  .back { background: none; color: #5a6f84; padding: 6px; font-weight: 400; }
+</style>
+
+
+  <small>Токена на странице больше нет: он лежит в Google, в свойствах сценария. Так делают на настоящих сайтах.</small>
+</div>
+
+<a class="call on" href="#" id="callBtn" aria-label="Связаться">📞</a>
+<div class="menu" id="menu">
+  <a href="tel:+380000000000">📞 Позвонить</a>
+  <a href="viber://chat?number=%2B380000000000">💜 Написать в Viber</a>
+  <a href="https://t.me/" target="_blank">✈️ Написать в Telegram</a>
+  <small>Ссылки учебные: на настоящей странице тут номер и Telegram салона.</small>
+</div>
+<div class="box page" id="page">
+  <div class="bar"><i id="bar"></i></div>
+  <div class="step" id="step"></div>
+  <h1 id="q"></h1>
+  <div id="opts"></div>
+  <form id="f" style="display:none">
+    <input id="phone" type="tel" autocomplete="tel" inputmode="tel" value="+380 " required>
+    <textarea id="note" maxlength="100" rows="2" placeholder="Комментарий для мастера (необязательно)" style="width:100%;padding:13px;border-radius:12px;border:2px solid #cfdce9;font:inherit;margin-bottom:4px;resize:none"></textarea>
+    <small id="left" style="margin:0 0 10px">0 / 100</small>
+    <button>Получить звонок мастера</button>
+  </form>
+  <button class="back" id="back">← назад</button>
+  <div class="msg" id="sendMsg"></div>
+  <button class="again" id="again">Оставить ещё одну заявку</button>
+</div>
+
+<script>
+  const EXEC = 'https://script.google.com/macros/s/AKfycbx1KKsrlYrjNxJBRqjLhX8-mQLrlG6Ip3S9K-kh0EfwZDLHnf6Dji5GzU4FwhYQF6-2/exec';
+  const $ = id => document.getElementById(id);
+  const say = (el, text, ok) => { el.textContent = text; el.className = 'msg ' + (ok ? 'ok' : 'bad'); };
+
+  // Вопросы придумал 👑 (урок 11). Если «Детская» — уточняем, мальчик или девочка.
+  const Q = [
+    { key: 'Стрижка', text: 'Какая стрижка нужна?', opts: ['Мужская', 'Женская', 'Детская'] },
+    { key: 'Ребёнок', text: 'Для кого детская стрижка?', opts: ['Мальчик', 'Девочка'], only: a => a['Стрижка'] === 'Детская' },
+    { key: 'Где', text: 'Где удобно стричься?', opts: ['В салоне', 'У меня дома', 'В нашей спецмашине, в любом удобном месте'] },
+    { key: 'Уход', text: 'Средства ухода за волосами', opts: ['Бюджетные', 'Премиум'] },
+  ];
+  const answers = {}; let path = [];
+  const list = () => Q.filter(q => !q.only || q.only(answers));
+
+  const show = () => {
+    const qs = list(), i = path.length, total = qs.length + 1;
+    $('bar').style.width = (i / (Q.length + 1) * 100) + '%';  // шкала по самому длинному пути — полоска никогда не едет назад
+    $('back').style.display = i ? 'block' : 'none';
+    $('opts').innerHTML = '';
+    if (i < qs.length) {
+      const q = qs[i];
+      $('step').textContent = '';  // счётчик убран: решение 👑 (обещанное число вопросов «убегало»)
+      $('q').textContent = q.text; $('f').style.display = 'none';
+      q.opts.forEach(o => {
+        const b = document.createElement('button');
+        b.className = 'opt'; b.textContent = o;
+        b.onclick = () => { answers[q.key] = o; path.push(q.key); show(); };
+        $('opts').appendChild(b);
+      });
+    } else {
+      $('step').textContent = 'ПОСЛЕДНИЙ ШАГ';
+      $('q').textContent = 'Оставьте телефон — мастер позвонит и назовёт цену до начала работы';
+      $('f').style.display = 'block';
+    }
+  };
+  $('back').onclick = () => { const k = path.pop(); delete answers[k]; $('sendMsg').textContent = ''; show(); };
+
+  // Защита из урока 3: только украинский номер, без повторов.
+  const cleanPhone = v => { const d = v.replace(/[\s()+-]/g, ''); return /^380\d{9}$/.test(d) && !/^380(\d)\1{8}$/.test(d) ? '+' + d : null; };
+  $('phone').addEventListener('input', () => { if (!$('phone').value.startsWith('+380')) $('phone').value = '+380 '; });
+  let busy = false, done = false;
+  $('f').addEventListener('submit', async e => {
+    e.preventDefault();
+    const phone = cleanPhone($('phone').value);
+    if (!phone) return say($('sendMsg'), 'Проверь номер: после +380 нужно 9 цифр.', false);
+    if (busy || done) return;
+    busy = true; $('f').querySelector('button').disabled = true;
+    say($('sendMsg'), 'Отправляю…', true);
+    // Урок 15: страница на GitHub Pages, заявку принимает скрипт Google (таблица, повтор, Telegram).
+    try {
+      await fetch(EXEC, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ...answers, phone, note: $('note').value.trim() }) });
+      done = true; $('bar').style.width = '100%'; $('again').style.display = 'block';
+      say($('sendMsg'), 'Готово ✅ Мастер скоро позвонит.', true);
+    } catch (e) { say($('sendMsg'), 'Нет связи. Проверьте интернет и попробуйте ещё раз.', false); }
+    busy = false; if (!done) $('f').querySelector('button').disabled = false;
+  });
+  // Один посетитель — одна заявка (урок 6). Для учёбы — кнопка «новый посетитель».
+  $('again').onclick = () => {
+    path = []; Object.keys(answers).forEach(k => delete answers[k]); done = false;
+    $('phone').value = '+380 '; $('note').value = ''; $('left').textContent = '0 / 100'; $('sendMsg').textContent = ''; $('again').style.display = 'none';
+    $('f').querySelector('button').disabled = false; show();
+  };
+  // Кнопка связи: выбор — телефон, Viber или Telegram (идея 👑).
+  $('callBtn').onclick = e => { e.preventDefault(); $('menu').classList.toggle('on'); };
+  document.addEventListener('click', e => { if (!e.target.closest('#menu, #callBtn')) $('menu').classList.remove('on'); });
+  $('note').addEventListener('input', () => { $('left').textContent = `${$('note').value.length} / 100`; });
+  show();
+</script>
+</html>
