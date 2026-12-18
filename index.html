@@ -75,6 +75,16 @@
     { key: 'Уход', text: 'Средства ухода за волосами', opts: ['Бюджетные', 'Премиум'] },
   ];
   const answers = {}; let path = [];
+  // Урок 17 (задание 👑): откуда пришла заявка. Берём метки из адреса рекламы; нет меток — сайт, с которого перешли.
+  const otkuda = (() => {
+    const p = new URLSearchParams(location.search), clean = k => (p.get(k) || '').replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 40);
+    const names = { instagram: 'Instagram', ig: 'Instagram', telegram: 'Telegram', tg: 'Telegram', tiktok: 'TikTok', facebook: 'Facebook', fb: 'Facebook', google: 'Google' };
+    const src = clean('utm_source'), ad = clean('utm_content');
+    let from = names[src.toLowerCase()] || src;
+    if (!from && document.referrer) { const h = new URL(document.referrer).hostname; if (h !== location.hostname) from = 'сайт ' + h; }
+    const dev = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'телефон' : 'компьютер';
+    return 'Откуда: ' + (from || 'неизвестно, метки нет') + (ad ? ', реклама ' + ad : '') + ' (' + dev + ')';
+  })();
   const list = () => Q.filter(q => !q.only || q.only(answers));
 
   const show = () => {
@@ -113,7 +123,7 @@
     say($('sendMsg'), 'Отправляю…', true);
     // Урок 15: страница на GitHub Pages, заявку принимает скрипт Google (таблица, повтор, Telegram).
     try {
-      await fetch(EXEC, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ...answers, phone, note: $('note').value.trim() }) });
+      await fetch(EXEC, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ...answers, phone, note: [$('note').value.trim(), otkuda].filter(Boolean).join('\n') }) });
       done = true; $('bar').style.width = '100%'; $('again').style.display = 'block';
       say($('sendMsg'), 'Готово ✅ Мастер скоро позвонит.', true);
     } catch (e) { say($('sendMsg'), 'Нет связи. Проверьте интернет и попробуйте ещё раз.', false); }
