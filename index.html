@@ -123,10 +123,12 @@
     say($('sendMsg'), 'Отправляю…', true);
     // Урок 15: страница на GitHub Pages, заявку принимает скрипт Google (таблица, повтор, Telegram).
     try {
-      await fetch(EXEC, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ...answers, phone, note: [$('note').value.trim(), otkuda].filter(Boolean).join('\n') }) });
+      // Урок 19: «Готово» только когда скрипт Google ответил «ok». Раньше ответ не читали, и ошибка выглядела как успех.
+      const r = await fetch(EXEC, { method: 'POST', signal: AbortSignal.timeout(25000), headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ...answers, phone, note: [$('note').value.trim(), otkuda].filter(Boolean).join('\n') }) });
+      if (!r.ok || (await r.text()).trim() !== 'ok') throw new Error('скрипт не принял заявку');
       done = true; $('bar').style.width = '100%'; $('again').style.display = 'block';
       say($('sendMsg'), 'Готово ✅ Мастер скоро позвонит.', true);
-    } catch (e) { say($('sendMsg'), 'Нет связи. Проверьте интернет и попробуйте ещё раз.', false); }
+    } catch (e) { say($('sendMsg'), 'Не удалось подтвердить заявку. Попробуйте ещё раз или свяжитесь с нами по кнопке связи.', false); }
     busy = false; if (!done) $('f').querySelector('button').disabled = false;
   });
   // Один посетитель — одна заявка (урок 6). Для учёбы — кнопка «новый посетитель».
